@@ -1,0 +1,30 @@
+node_modules
+.git/
+.git-upload/
+.next
+.next-*
+out
+dist
+.env*
+!.env.example
+*.log
+coverage
+*.tsbuildinfo
+prisma/dev.db
+.npm-cache/
+.npmrc
+*.code-workspace
+
+# Local launchers contain machine-specific runtime paths.
+scripts/start-*.cmd
+scripts/start-*.ps1
+
+# Secrets and deployment-local state.
+*.pem
+*.key
+*.p12
+*.pfx
+.vercel/
+
+# Unused local visual draft; do not publish it with the application.
+public/images/hero-pc-titanium.png

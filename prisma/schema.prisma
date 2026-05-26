@@ -1,0 +1,228 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PartCategory {
+  CPU
+  GPU
+  MOTHERBOARD
+  MEMORY
+  SSD
+  PSU
+  COOLER
+  FAN
+  CASE
+  MONITOR
+}
+
+enum Merchant {
+  JD
+  TAOBAO
+  TMALL
+  PINDUODUO
+  DOUYIN
+}
+
+enum CompatibilitySeverity {
+  INFO
+  WARNING
+  BLOCKER
+}
+
+enum BuildVisibility {
+  PRIVATE
+  UNLISTED
+  PUBLIC
+}
+
+model User {
+  id                String             @id @default(cuid())
+  name              String
+  email             String             @unique
+  avatarUrl         String?
+  bio               String?
+  role              String             @default("USER")
+  builds            Build[]
+  comments          Comment[]
+  likes             Like[]
+  favorites         Favorite[]
+  aiRecommendations AiRecommendation[]
+  followers         Follow[]           @relation("followers")
+  following         Follow[]           @relation("following")
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+}
+
+model Part {
+  id             String          @id @default(cuid())
+  sku            String          @unique
+  category       PartCategory
+  brand          String
+  name           String
+  slug           String          @unique
+  imageUrl       String?
+  releaseYear    Int?
+  basePriceCny   Int
+  score          Int             @default(0)
+  popularity     Int             @default(0)
+  specs          Json
+  priceOffers    PriceOffer[]
+  buildItems     BuildItem[]
+  alternatives   CompatibilityRule[] @relation("alternativePart")
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([category, brand])
+  @@index([score])
+}
+
+model PriceOffer {
+  id          String   @id @default(cuid())
+  partId      String
+  part        Part     @relation(fields: [partId], references: [id], onDelete: Cascade)
+  merchant    Merchant
+  priceCny    Int
+  url         String
+  couponNote  String?
+  inStock     Boolean  @default(true)
+  checkedAt   DateTime @default(now())
+
+  @@index([partId, priceCny])
+  @@index([merchant])
+}
+
+model PriceHistory {
+  id        String   @id @default(cuid())
+  partSku   String
+  merchant  Merchant
+  priceCny  Int
+  seenAt    DateTime @default(now())
+
+  @@index([partSku, seenAt])
+}
+
+model CompatibilityRule {
+  id                String                @id @default(cuid())
+  code              String                @unique
+  title             String
+  description       String
+  severity          CompatibilitySeverity
+  sourceCategory    PartCategory
+  targetCategory    PartCategory
+  expression        Json
+  alternativePartId String?
+  alternativePart   Part?                 @relation("alternativePart", fields: [alternativePartId], references: [id])
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+}
+
+model Build {
+  id             String          @id @default(cuid())
+  userId         String?
+  user           User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  title          String
+  slug           String          @unique
+  description    String?
+  coverImageUrl  String?
+  visibility     BuildVisibility @default(PUBLIC)
+  budgetCny      Int?
+  totalPriceCny  Int             @default(0)
+  performance    Json?
+  compatibility  Json?
+  rgbProfile     Json?
+  items          BuildItem[]
+  comments       Comment[]
+  likes          Like[]
+  favorites      Favorite[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  @@index([visibility, createdAt])
+}
+
+model BuildItem {
+  id        String       @id @default(cuid())
+  buildId   String
+  build     Build        @relation(fields: [buildId], references: [id], onDelete: Cascade)
+  partId    String
+  part      Part         @relation(fields: [partId], references: [id])
+  category  PartCategory
+  quantity  Int          @default(1)
+  priceCny  Int
+
+  @@unique([buildId, category, partId])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  buildId   String
+  build     Build    @relation(fields: [buildId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime @default(now())
+}
+
+model Like {
+  id        String   @id @default(cuid())
+  buildId   String
+  build     Build    @relation(fields: [buildId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([buildId, userId])
+}
+
+model Favorite {
+  id        String   @id @default(cuid())
+  buildId   String
+  build     Build    @relation(fields: [buildId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([buildId, userId])
+}
+
+model Follow {
+  id          String   @id @default(cuid())
+  followerId  String
+  followingId String
+  follower    User     @relation("following", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("followers", fields: [followingId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@unique([followerId, followingId])
+}
+
+model AiRecommendation {
+  id             String   @id @default(cuid())
+  userId         String?
+  user           User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  prompt         String
+  budgetCny      Int?
+  useCase        String?
+  resolution     String?
+  aesthetic      String?
+  result         Json
+  modelProvider  String   @default("local-rules")
+  score          Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model PriceAlert {
+  id          String   @id @default(cuid())
+  userId      String
+  partSku     String
+  targetPrice Int
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
